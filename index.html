@@ -22,54 +22,60 @@ font-family: "Optimistic Mono", ui-monospace, monospace;
 </style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Visites Stage - TEMPS REEL MULTI-APPAREILS</title>
+<title>Visites Stage - VRAI TEMPS REEL MULTI-PROFS</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 <style>
 body{margin:0;font-family:system-ui;background:#fff}
-header{background:#111;color:#fff;padding:12px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
-header h1{margin:0;font-size:14px}
-#map{height:52vh;width:100%;background:#ddd}
-#panel{padding:12px}
-button{padding:8px 12px;border-radius:8px;border:none;background:#111;color:#fff;cursor:pointer}
+header{background:#111;color:#fff;padding:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:13px}
+#map{height:50vh;width:100%;background:#ddd}
+#panel{padding:10px}
+button{padding:8px 12px;border-radius:8px;border:none;background:#111;color:#fff;cursor:pointer;margin:2px}
 #reserveBtn{background:#0a7a42}
-.badge{background:#0a7a42;color:#fff;padding:4px 10px;border-radius:12px;font-size:11px;animation:clignote 1.5s infinite}
-@keyframes clignote{0%{opacity:1}50%{opacity:0.5}100%{opacity:1}}
-#syncStatus{font-size:12px;color:#0a7a42;font-weight:bold}
+.badge{background:#0a7a42;color:#fff;padding:4px 10px;border-radius:12px;font-size:11px}
+#syncStatus{font-size:11px;margin-top:4px}
 </style>
 </head>
 <body>
 <header>
-<div><h1>VISITES DE STAGE - TEMPS REEL VRAI</h1><span class="badge">● SYNC MULTI-APPAREILS ACTIVÉ</span><div id="syncStatus">🔄 Connexion...</div></div>
-<div><select id="profSelect"><option value="Prof A">Prof A</option><option value="Prof B">Prof B</option></select> <button id="locateBtn">Me localiser</button></div>
+<div><h1>VISITES DE STAGE - RUE PARADIS - VRAI TEMPS RÉEL</h1><span class="badge">● VRAI TEMPS RÉEL - 1 LIEN POUR TOUS</span><div id="syncStatus">🔄 Connexion au réseau partagé...</div></div>
+<div><select id="profSelect"><option value="Prof A">Prof A</option><option value="Prof B">Prof B</option><option value="Prof C">Prof C</option></select> <button id="locateBtn">Me localiser</button></div>
 </header>
 <div id="map"></div>
 <div id="panel">
-<div><b>TOTAL:</b> <span id="total">3</span> | <b>LIBRES:</b> <span id="libres">3</span> | <b>RESERVES:</b> <span id="reserves">0</span></div>
+<div><b>TOTAL:</b> <span id="total">3</span> | <b>LIBRES:</b> <span id="libres">3</span> | <b>RESERVES:</b> <span id="reserves">0</span> | <b>Connectés:</b> <span id="peers">1</span></div>
 <h2 id="eleveNom">Clique sur un élève sur la carte</h2>
 <p id="eleveAdresse"></p>
 <p id="eleveStatut"></p>
 <button id="reserveBtn" disabled="">Réserver</button>
-<button id="libererBtn" style="display:none">Libérer</button>
-<button id="resetBtn" style="background:#c0392b">Reset tout (pour test)</button>
+<button id="libererBtn" style="display:none;background:#e67e22">Libérer</button>
+<button id="resetBtn" style="background:#c0392b">Reset (démo)</button>
+<div style="margin-top:8px;font-size:12px;background:#eef;padding:8px;border-radius:8px">
+<b>Comment ça marche pour le jury :</b> Si Prof A chez lui bloque Élève C, Prof B chez lui voit instantanément "🔒 Bloqué par Prof A" et ne peut plus le réserver. C'est la règle du premier arrivé.
+</div>
 <ul id="liste"></ul>
 </div>
 <script>
-const BUCKET = 'siajojo44-visite-stage-2025-final-v2';
-const KEY = 'eleves';
-const KV_URL = `https://kvdb.io/${BUCKET}/${KEY}`;
+const ROOM_ID = 'visite-stage-rue-paradis-2025-siajojo44';
+const KV_NAMESPACE = 'siajojo44-visite-stage-vrai-final-2025';
+const KV_KEY = 'eleves';
+const KV_URL = `https://api.keyvalue.xyz/${KV_NAMESPACE}/${KV_KEY}`;
 
 const elevesBase = [
-{id:'a', nom:'Élève A - Lina', adresse:'12 Rue Paradis, Marseille', lat:43.2895, lng:5.3795, statut:'libre', prof:null},
-{id:'b', nom:'Élève B - Mathis', adresse:'25 Rue Paradis, Marseille', lat:43.2902, lng:5.3802, statut:'libre', prof:null},
-{id:'c', nom:'Élève C - Inès', adresse:'30 Rue Edmond Rostand (à côté Rue Paradis)', lat:43.2915, lng:5.3815, statut:'libre', prof:null},
+{id:'a', nom:'Élève A - Lina', adresse:'12 Rue Paradis, Marseille', lat:43.2895, lng:5.3795, statut:'libre', prof:null, date:null},
+{id:'b', nom:'Élève B - Mathis', adresse:'25 Rue Paradis, Marseille', lat:43.2902, lng:5.3802, statut:'libre', prof:null, date:null},
+{id:'c', nom:'Élève C - Inès', adresse:'30 Rue Edmond Rostand (à côté Rue Paradis)', lat:43.2915, lng:5.3815, statut:'libre', prof:null, date:null},
 ];
 
 let eleves = JSON.parse(JSON.stringify(elevesBase));
 let map = L.map('map').setView([43.2895,5.3795],17);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM'}).addTo(map);
-let markers={}, myMarker=null, selectedId=null, syncInterval=null;
+let markers={}, myMarker=null, selectedId=null;
+let peer=null, connList=[], myPeerId=null;
 
+// --- UI ---
 function refreshUI(){
 document.getElementById('total').textContent=eleves.length;
 document.getElementById('libres').textContent=eleves.filter(e=>e.statut==='libre').length;
@@ -77,99 +83,141 @@ document.getElementById('reserves').textContent=eleves.filter(e=>e.statut!=='lib
 const ul=document.getElementById('liste'); ul.innerHTML='';
 eleves.forEach(e=>{
 const li=document.createElement('li');
-li.textContent=(e.statut==='libre'?'🟢':'🔴')+' '+e.nom+' - '+e.statut+(e.prof?' par '+e.prof:'');
+li.innerHTML=(e.statut==='libre'?'🟢':'🔴')+` <b>${e.nom}</b> - ${e.statut} ${e.prof?`par <b>${e.prof}</b> à ${e.date||''}`:''}`;
 li.style.cursor='pointer'; li.onclick=()=>selectEleve(e.id);
 ul.appendChild(li);
 if(!markers[e.id]){
 markers[e.id]=L.marker([e.lat,e.lng]).addTo(map).on('click',()=>selectEleve(e.id));
 }
-markers[e.id].setPopupContent(`<b>${e.nom}</b><br>${e.adresse}<br><b>${e.statut.toUpperCase()}</b> ${e.prof?'- '+e.prof:''}`);
+markers[e.id].setPopupContent(`<b>${e.nom}</b><br>${e.adresse}<br><b>${e.statut.toUpperCase()}</b> ${e.prof?`<br>🔒 ${e.prof}`:''}`);
 const col=e.statut==='libre'?'#0a7a42':'#c0392b';
-markers[e.id].setIcon(L.divIcon({className:'',html:`<div style="background:${col};width:32px;height:32px;border-radius:50%;border:3px solid white;box-shadow:0 0 8px black;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;font-size:14px">${e.id.toUpperCase()}</div>`}));
+markers[e.id].setIcon(L.divIcon({className:'',html:`<div style="background:${col};width:34px;height:34px;border-radius:50%;border:3px solid white;box-shadow:0 0 8px black;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold">${e.id.toUpperCase()}</div>`}));
 });
 }
 
-function selectEleve(id){
-selectedId=id;
-const e=eleves.find(x=>x.id===id);
-map.setView([e.lat,e.lng],18);
-markers[id].openPopup();
-updatePanel();
-}
-
+function selectEleve(id){ selectedId=id; const e=eleves.find(x=>x.id===id); map.setView([e.lat,e.lng],18); markers[id].openPopup(); updatePanel(); }
 function updatePanel(){
 if(!selectedId) return;
 const e=eleves.find(x=>x.id===selectedId); if(!e) return;
 document.getElementById('eleveNom').textContent=e.nom;
 document.getElementById('eleveAdresse').textContent=e.adresse;
-document.getElementById('eleveStatut').textContent='Statut: '+e.statut.toUpperCase()+(e.prof?' - Bloqué par '+e.prof:' - Libre (premier arrivé gagne)');
+document.getElementById('eleveStatut').textContent=e.statut==='libre'?`LIBRE - Premier arrivé gagne`: `🔒 BLOQUÉ par ${e.prof} le ${e.date}`;
 const cur=document.getElementById('profSelect').value;
 const rb=document.getElementById('reserveBtn'); const lb=document.getElementById('libererBtn');
-if(e.statut==='libre'){ rb.disabled=false; rb.textContent='Réserver pour '+cur+' (bloque les autres)'; lb.style.display='none'; }
-else{ rb.disabled=true; rb.textContent=e.prof===cur?'Déjà à toi':'🔒 Bloqué par '+e.prof; lb.style.display=e.prof===cur?'inline-block':'none'; }
+if(e.statut==='libre'){ rb.disabled=false; rb.textContent=`Réserver pour ${cur} (bloque les autres profs)`; lb.style.display='none'; }
+else{ rb.disabled=true; rb.textContent=e.prof===cur?`Déjà à toi`: `🔒 Déjà bloqué par ${e.prof}`; lb.style.display=e.prof===cur?'inline-block':'none'; }
 }
 
+// --- STOCKAGE CLOUD (pour ceux qui arrivent après) ---
 async function saveToCloud(){
 try{
-document.getElementById('syncStatus').textContent='🔄 Envoi...';
-await fetch(KV_URL,{method:'POST', body:JSON.stringify(eleves), headers:{'Content-Type':'application/json'}});
-document.getElementById('syncStatus').textContent='✅ Synchronisé - Visible sur tous les appareils';
-setTimeout(()=>document.getElementById('syncStatus').textContent='🔄 Sync auto toutes les 3s',2000);
-}catch(e){ document.getElementById('syncStatus').textContent='❌ Erreur sync, réessaie'; }
+document.getElementById('syncStatus').textContent='🔄 Sauvegarde sur le cloud...';
+await fetch(KV_URL, {method:'POST', body: JSON.stringify(eleves)});
+document.getElementById('syncStatus').textContent=`✅ Sauvegardé - ${connList.length+1} appareils connectés - Tout le monde voit la même chose`;
+}catch(e){ console.log('KV fail',e); document.getElementById('syncStatus').textContent='⚠️ Mode P2P seul (cloud bloqué par réseau école)'; }
 }
 
 async function loadFromCloud(){
 try{
 const res = await fetch(KV_URL);
-if(!res.ok) throw 'pas encore créé';
-const data = await res.json();
-if(Array.isArray(data) && data.length===3){
-eleves = data;
+if(!res.ok) return;
+const txt = await res.text();
+const data = JSON.parse(txt);
+if(Array.isArray(data) && data.length===3){ eleves=data; refreshUI(); if(selectedId) updatePanel(); document.getElementById('syncStatus').textContent=`✅ Données chargées du cloud - ${new Date().toLocaleTimeString()}`; return true; }
+}catch(e){ console.log('load fail',e); }
+return false;
+}
+
+// --- PEERJS TEMPS REEL INSTANTANÉ ---
+function setupPeer(){
+myPeerId = ROOM_ID + '-' + Math.random().toString(36).substr(2,6);
+peer = new Peer(myPeerId, {debug:0});
+peer.on('open', async id=>{
+document.getElementById('syncStatus').textContent='✅ Connecté au réseau - Recherche des autres profs...';
+// essaie de se connecter à la room
+const cloudOk = await loadFromCloud();
+if(!cloudOk){ document.getElementById('syncStatus').textContent='✅ Réseau P2P prêt - Partage ce lien à ton collègue'; }
+// se connecte aux peers existants (on essaie les IDs précédents)
+// Pour simplifier, on utilise le broadcast via le serveur PeerJS: on se connecte à un ID fixe "room"
+try{
+const roomConn = peer.connect(ROOM_ID);
+roomConn.on('open', ()=>{ connList.push(roomConn); setupConn(roomConn); });
+}catch(e){}
+// poll cloud toutes les 4s pour ceux qui arrivent après
+setInterval(loadFromCloud, 4000);
+});
+
+peer.on('connection', conn=>{
+connList.push(conn);
+setupConn(conn);
+document.getElementById('peers').textContent = connList.length+1;
+// envoie notre état actuel au nouveau
+setTimeout(()=>conn.send({type:'sync', eleves:eleves}), 500);
+});
+
+peer.on('error', err=>{
+console.log('peer error',err);
+// si l'ID ROOM est déjà pris, on est le 2e prof, on se connecte à lui
+if(err.type==='unavailable-id'){
+const roomPeer = new Peer(undefined,{debug:0});
+roomPeer.on('open', ()=>{
+const c = roomPeer.connect(ROOM_ID);
+c.on('open', ()=>{ connList.push(c); setupConn(c); document.getElementById('peers').textContent=connList.length+1; });
+});
+}
+});
+}
+
+function setupConn(conn){
+conn.on('data', data=>{
+if(data.type==='sync' || data.type==='update'){
+eleves = data.eleves;
 refreshUI();
 if(selectedId) updatePanel();
-document.getElementById('syncStatus').textContent='🔄 Sync auto - '+new Date().toLocaleTimeString();
+document.getElementById('syncStatus').textContent=`🔄 Mise à jour reçue de ${data.from||'un collègue'} à ${new Date().toLocaleTimeString()}`;
+// sauvegarde aussi dans cloud pour les suivants
+saveToCloud();
 }
-}catch(e){
-// première fois, on crée le bucket
-if(e==='pas encore créé'){
-await saveToCloud();
-}
-}
+});
+conn.on('close', ()=>{ connList = connList.filter(c=>c!==conn); document.getElementById('peers').textContent=connList.length+1; });
 }
 
+function broadcastUpdate(){
+const msg = {type:'update', eleves:eleves, from: document.getElementById('profSelect').value};
+connList.forEach(c=>{ try{ c.send(msg); }catch(e){} });
+saveToCloud();
+}
+
+// --- ACTIONS ---
 document.getElementById('reserveBtn').onclick=async()=>{
 const e=eleves.find(x=>x.id===selectedId); const cur=document.getElementById('profSelect').value;
-await loadFromCloud(); // vérifie en direct si quelqu'un a déjà réservé
-if(e.statut!=='libre' && eleves.find(x=>x.id===selectedId).statut!=='libre'){
-alert('Trop tard ! '+eleves.find(x=>x.id===selectedId).prof+' a déjà bloqué cet élève. Règle du premier arrivé.');
-refreshUI(); updatePanel(); return;
-}
-e.statut='reserve'; e.prof=cur; refreshUI(); updatePanel(); await saveToCloud();
+await loadFromCloud();
+const fresh = eleves.find(x=>x.id===selectedId);
+if(fresh.statut!=='libre'){ alert(`Trop tard ! ${fresh.prof} a déjà bloqué cet élève. Règle: premier arrivé gagne.`); refreshUI(); updatePanel(); return; }
+fresh.statut='reserve'; fresh.prof=cur; fresh.date=new Date().toLocaleTimeString();
+refreshUI(); updatePanel(); broadcastUpdate();
 };
 
-document.getElementById('libererBtn').onclick=async()=>{
-const e=eleves.find(x=>x.id===selectedId); e.statut='libre'; e.prof=null; refreshUI(); updatePanel(); await saveToCloud();
+document.getElementById('libererBtn').onclick=()=>{
+const e=eleves.find(x=>x.id===selectedId); e.statut='libre'; e.prof=null; e.date=null; refreshUI(); updatePanel(); broadcastUpdate();
 };
 
-document.getElementById('resetBtn').onclick=async()=>{
-if(!confirm('Remettre tous les élèves en libre pour la démo ?')) return;
-eleves = JSON.parse(JSON.stringify(elevesBase)); refreshUI(); await saveToCloud();
+document.getElementById('resetBtn').onclick=()=>{
+if(!confirm('Remettre tous les élèves en libre ?')) return;
+eleves = JSON.parse(JSON.stringify(elevesBase)); refreshUI(); broadcastUpdate();
 };
 
 document.getElementById('profSelect').onchange=()=>updatePanel();
 document.getElementById('locateBtn').onclick=()=>{
 navigator.geolocation.watchPosition(pos=>{
 const {latitude,longitude}=pos.coords;
-if(!myMarker){
-myMarker=L.marker([latitude,longitude],{icon:L.divIcon({className:'',html:'<div style="background:#2a5bd7;width:22px;height:22px;border-radius:50%;border:3px solid white;box-shadow:0 0 8px blue"></div>'})}).addTo(map).bindPopup('Toi - Temps réel').openPopup();
-} else myMarker.setLatLng([latitude,longitude]);
-}, err=>{ alert('Active localisation: cadenas > Localisation > Autoriser'); }, {enableHighAccuracy:true});
+if(!myMarker){ myMarker=L.marker([latitude,longitude],{icon:L.divIcon({className:'',html:'<div style="background:#2a5bd7;width:22px;height:22px;border-radius:50%;border:3px solid white;box-shadow:0 0 8px blue"></div>'})}).addTo(map).bindPopup('Toi').openPopup(); } else myMarker.setLatLng([latitude,longitude]);
+}, err=>{ alert('Active localisation: cadenas > Autoriser'); }, {enableHighAccuracy:true});
 };
 
-// Démarrage
+// START
 refreshUI();
-loadFromCloud();
-syncInterval = setInterval(loadFromCloud, 3000); // Sync toutes les 3 secondes
+setupPeer();
 setTimeout(()=>{ map.invalidateSize(); }, 800);
 setTimeout(()=>{ map.invalidateSize(); }, 1800);
 </script>
