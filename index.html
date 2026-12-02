@@ -22,46 +22,74 @@ font-family: "Optimistic Mono", ui-monospace, monospace;
 </style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Visites Stage - VRAI TEMPS REEL MULTI-PROFS</title>
+<title>Visites Stage - FINAL VRAI TEMPS REEL</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 <style>
-body{margin:0;font-family:system-ui;background:#fff}
-header{background:#111;color:#fff;padding:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
-header h1{margin:0;font-size:13px}
-#map{height:50vh;width:100%;background:#ddd}
-#panel{padding:10px}
-button{padding:8px 12px;border-radius:8px;border:none;background:#111;color:#fff;cursor:pointer;margin:2px}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:#f5f5f5}
+header{background:#111;color:#fff;padding:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:1000}
+header h1{margin:0;font-size:12px}
+#map{height:50vh;width:100%;background:#ccc;cursor:crosshair}
+#panel{padding:10px;background:#fff}
+button{padding:8px 12px;border-radius:8px;border:none;background:#111;color:#fff;cursor:pointer;margin:2px;font-size:13px}
+button:disabled{opacity:0.4}
 #reserveBtn{background:#0a7a42}
-.badge{background:#0a7a42;color:#fff;padding:4px 10px;border-radius:12px;font-size:11px}
+.badge{background:#0a7a42;color:#fff;padding:4px 10px;border-radius:12px;font-size:10px}
 #syncStatus{font-size:11px;margin-top:4px}
+input,select{padding:6px;border-radius:6px;border:1px solid #ccc}
+.addBox{background:#eef7ff;border:2px dashed #2a5bd7;padding:10px;border-radius:10px;margin:10px 0}
+.profOnline{display:inline-block;padding:2px 6px;border-radius:10px;font-size:11px;margin:2px}
+.profOnline.active{background:#0a7a42;color:#fff}
+.profOnline.inactive{background:#ccc}
 </style>
 </head>
 <body>
 <header>
-<div><h1>VISITES DE STAGE - RUE PARADIS - VRAI TEMPS RÉEL</h1><span class="badge">● VRAI TEMPS RÉEL - 1 LIEN POUR TOUS</span><div id="syncStatus">🔄 Connexion au réseau partagé...</div></div>
-<div><select id="profSelect"><option value="Prof A">Prof A</option><option value="Prof B">Prof B</option><option value="Prof C">Prof C</option></select> <button id="locateBtn">Me localiser</button></div>
+<div>
+<h1>VISITES DE STAGE - RUE PARADIS - VRAI TEMPS RÉEL</h1>
+<div><span class="badge">● 1 LIEN = TOUS LES PROFS VOIENT LA MÊME CHOSE</span></div>
+<div id="syncStatus">🔄 Connexion...</div>
+<div id="profsOnline" style="margin-top:4px"></div>
+</div>
+<div>
+<div id="loginBox">
+<select id="profSelect"><option value="">-- Choisis ton prof --</option><option value="Prof A">Prof A</option><option value="Prof B">Prof B</option><option value="Prof C">Prof C</option><option value="Prof D">Prof D</option></select>
+<button id="loginBtn" style="background:#2a5bd7">Se connecter</button>
+</div>
+<div id="loggedBox" style="display:none"><b id="loggedAs"></b> <button id="logoutBtn" style="background:#c0392b;font-size:11px">Déconnexion</button> <button id="locateBtn">📍 Me localiser (précis)</button></div>
+</div>
 </header>
+
 <div id="map"></div>
+
 <div id="panel">
-<div><b>TOTAL:</b> <span id="total">3</span> | <b>LIBRES:</b> <span id="libres">3</span> | <b>RESERVES:</b> <span id="reserves">0</span> | <b>Connectés:</b> <span id="peers">1</span></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><div><b>TOTAL:</b> <span id="total">0</span></div><div><b>LIBRES:</b> <span id="libres">0</span></div><div><b>RESERVES:</b> <span id="reserves">0</span></div></div>
+
+<div class="addBox">
+<b>➕ Ajouter un élève (clique sur la carte pour choisir l'emplacement)</b><br>
+<input id="newNom" placeholder="Nom ex: Élève D - Yasmine" style="width:45%"> <input id="newAdresse" placeholder="Adresse ex: 40 Rue Paradis" style="width:45%"><br>
+<small>Position choisie: <span id="newPos">Clique sur la carte</span></small><br>
+<button id="addEleveBtn" style="background:#2a5bd7" disabled="">Ajouter l'élève</button>
+</div>
+
 <h2 id="eleveNom">Clique sur un élève sur la carte</h2>
-<p id="eleveAdresse"></p>
-<p id="eleveStatut"></p>
+<p id="eleveAdresse" style="font-size:13px;color:#555"></p>
+<p id="eleveStatut" style="font-weight:bold"></p>
 <button id="reserveBtn" disabled="">Réserver</button>
-<button id="libererBtn" style="display:none;background:#e67e22">Libérer</button>
-<button id="resetBtn" style="background:#c0392b">Reset (démo)</button>
-<div style="margin-top:8px;font-size:12px;background:#eef;padding:8px;border-radius:8px">
-<b>Comment ça marche pour le jury :</b> Si Prof A chez lui bloque Élève C, Prof B chez lui voit instantanément "🔒 Bloqué par Prof A" et ne peut plus le réserver. C'est la règle du premier arrivé.
+<button id="libererBtn" style="display:none;background:#e67e22">Libérer (seulement toi)</button>
+<button id="deleteBtn" style="display:none;background:#c0392b">Supprimer cet élève</button>
+
+<h3 style="margin-top:15px">Liste des élèves :</h3>
+<ul id="liste" style="padding-left:15px"></ul>
 </div>
-<ul id="liste"></ul>
-</div>
+
 <script>
-const ROOM_ID = 'visite-stage-rue-paradis-2025-siajojo44';
-const KV_NAMESPACE = 'siajojo44-visite-stage-vrai-final-2025';
-const KV_KEY = 'eleves';
-const KV_URL = `https://api.keyvalue.xyz/${KV_NAMESPACE}/${KV_KEY}`;
+const KV_NS = 'siajojo44-visite-stage-FINAL-V3-2025';
+const KV_SHARED_URI_KEY = 'shared-json-uri';
+const KV_SHARED_URI_URL = `https://api.keyvalue.xyz/${KV_NS}/${KV_SHARED_URI_KEY}`;
+const KV_PRESENCE_KEY = 'presence-profs';
+const KV_PRESENCE_URL = `https://api.keyvalue.xyz/${KV_NS}/${KV_PRESENCE_KEY}`;
 
 const elevesBase = [
 {id:'a', nom:'Élève A - Lina', adresse:'12 Rue Paradis, Marseille', lat:43.2895, lng:5.3795, statut:'libre', prof:null, date:null},
@@ -69,13 +97,24 @@ const elevesBase = [
 {id:'c', nom:'Élève C - Inès', adresse:'30 Rue Edmond Rostand (à côté Rue Paradis)', lat:43.2915, lng:5.3815, statut:'libre', prof:null, date:null},
 ];
 
-let eleves = JSON.parse(JSON.stringify(elevesBase));
-let map = L.map('map').setView([43.2895,5.3795],17);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM'}).addTo(map);
-let markers={}, myMarker=null, selectedId=null;
-let peer=null, connList=[], myPeerId=null;
+let eleves = [];
+let mainStorageUrl = null;
+let map, markers={}, myMarker=null, accuracyCircle=null, selectedId=null, newLat=null, newLng=null;
+let loggedProf=null;
+let presenceInterval=null;
 
-// --- UI ---
+map = L.map('map').setView([43.2895,5.3795],17);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM'}).addTo(map);
+
+// Click sur carte pour ajouter élève
+map.on('click', e=>{
+newLat = e.latlng.lat; newLng = e.latlng.lng;
+document.getElementById('newPos').textContent = newLat.toFixed(5)+', '+newLng.toFixed(5);
+document.getElementById('addEleveBtn').disabled = false;
+if(window.tempAddMarker) map.removeLayer(window.tempAddMarker);
+window.tempAddMarker = L.marker([newLat,newLng],{icon:L.divIcon({className:'',html:'<div style="background:#2a5bd7;width:20px;height:20px;border-radius:50%;border:2px solid white"></div>'})}).addTo(map);
+});
+
 function refreshUI(){
 document.getElementById('total').textContent=eleves.length;
 document.getElementById('libres').textContent=eleves.filter(e=>e.statut==='libre').length;
@@ -83,143 +122,210 @@ document.getElementById('reserves').textContent=eleves.filter(e=>e.statut!=='lib
 const ul=document.getElementById('liste'); ul.innerHTML='';
 eleves.forEach(e=>{
 const li=document.createElement('li');
-li.innerHTML=(e.statut==='libre'?'🟢':'🔴')+` <b>${e.nom}</b> - ${e.statut} ${e.prof?`par <b>${e.prof}</b> à ${e.date||''}`:''}`;
-li.style.cursor='pointer'; li.onclick=()=>selectEleve(e.id);
+li.innerHTML=`${e.statut==='libre'?'🟢':'🔴'} <b>${e.nom}</b> - ${e.adresse} - <i>${e.statut} ${e.prof?`par ${e.prof} ${e.date||''}`:''}</i>`;
+li.style.cursor='pointer'; li.style.marginBottom='4px';
+li.onclick=()=>selectEleve(e.id);
 ul.appendChild(li);
 if(!markers[e.id]){
 markers[e.id]=L.marker([e.lat,e.lng]).addTo(map).on('click',()=>selectEleve(e.id));
-}
+} else { markers[e.id].setLatLng([e.lat,e.lng]); }
 markers[e.id].setPopupContent(`<b>${e.nom}</b><br>${e.adresse}<br><b>${e.statut.toUpperCase()}</b> ${e.prof?`<br>🔒 ${e.prof}`:''}`);
 const col=e.statut==='libre'?'#0a7a42':'#c0392b';
-markers[e.id].setIcon(L.divIcon({className:'',html:`<div style="background:${col};width:34px;height:34px;border-radius:50%;border:3px solid white;box-shadow:0 0 8px black;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold">${e.id.toUpperCase()}</div>`}));
+markers[e.id].setIcon(L.divIcon({className:'',html:`<div style="background:${col};width:34px;height:34px;border-radius:50%;border:3px solid white;box-shadow:0 0 8px black;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold">${e.id.toUpperCase().slice(-1)}</div>`}));
 });
+// Nettoie les vieux markers
+Object.keys(markers).forEach(id=>{ if(!eleves.find(e=>e.id===id)){ map.removeLayer(markers[id]); delete markers[id]; } });
 }
 
-function selectEleve(id){ selectedId=id; const e=eleves.find(x=>x.id===id); map.setView([e.lat,e.lng],18); markers[id].openPopup(); updatePanel(); }
+function selectEleve(id){ selectedId=id; const e=eleves.find(x=>x.id===id); if(!e) return; map.setView([e.lat,e.lng],18); markers[id].openPopup(); updatePanel(); }
 function updatePanel(){
-if(!selectedId) return;
+if(!selectedId){ return; }
 const e=eleves.find(x=>x.id===selectedId); if(!e) return;
 document.getElementById('eleveNom').textContent=e.nom;
 document.getElementById('eleveAdresse').textContent=e.adresse;
-document.getElementById('eleveStatut').textContent=e.statut==='libre'?`LIBRE - Premier arrivé gagne`: `🔒 BLOQUÉ par ${e.prof} le ${e.date}`;
-const cur=document.getElementById('profSelect').value;
-const rb=document.getElementById('reserveBtn'); const lb=document.getElementById('libererBtn');
-if(e.statut==='libre'){ rb.disabled=false; rb.textContent=`Réserver pour ${cur} (bloque les autres profs)`; lb.style.display='none'; }
-else{ rb.disabled=true; rb.textContent=e.prof===cur?`Déjà à toi`: `🔒 Déjà bloqué par ${e.prof}`; lb.style.display=e.prof===cur?'inline-block':'none'; }
+document.getElementById('eleveStatut').textContent=e.statut==='libre'?'✅ LIBRE - Premier arrivé gagne, tu peux le bloquer pour les autres':`🔒 BLOQUÉ par ${e.prof} le ${e.date} - Les autres ne peuvent plus le prendre`;
+const rb=document.getElementById('reserveBtn'); const lb=document.getElementById('libererBtn'); const db=document.getElementById('deleteBtn');
+if(!loggedProf){ rb.disabled=true; rb.textContent='Connecte-toi pour réserver'; lb.style.display='none'; db.style.display='none'; return; }
+if(e.statut==='libre'){ rb.disabled=false; rb.textContent=`Réserver pour ${loggedProf} (bloque pour les autres)`; lb.style.display='none'; db.style.display='inline-block'; }
+else{ rb.disabled=true; rb.textContent=e.prof===loggedProf?`Déjà à toi`: `🔒 Déjà bloqué par ${e.prof}`; lb.style.display=e.prof===loggedProf?'inline-block':'none'; db.style.display=e.prof===loggedProf?'inline-block':'none'; }
 }
 
-// --- STOCKAGE CLOUD (pour ceux qui arrivent après) ---
-async function saveToCloud(){
+// --- STOCKAGE PARTAGÉ ---
+async function getSharedUri(){
+try{ const r=await fetch(KV_SHARED_URI_URL); if(!r.ok) return null; const txt=await r.text(); const data=JSON.parse(txt); if(data && data.uri) return data.uri; if(typeof data==='string' && data.startsWith('http')) return data; }catch(e){} return null;
+}
+async function setSharedUri(uri){ try{ await fetch(KV_SHARED_URI_URL,{method:'POST', body:JSON.stringify({uri:uri, created:new Date().toISOString()})}); }catch(e){} }
+
+async function createMainBin(){
+document.getElementById('syncStatus').textContent='🔄 Création de la base partagée...';
 try{
-document.getElementById('syncStatus').textContent='🔄 Sauvegarde sur le cloud...';
-await fetch(KV_URL, {method:'POST', body: JSON.stringify(eleves)});
-document.getElementById('syncStatus').textContent=`✅ Sauvegardé - ${connList.length+1} appareils connectés - Tout le monde voit la même chose`;
-}catch(e){ console.log('KV fail',e); document.getElementById('syncStatus').textContent='⚠️ Mode P2P seul (cloud bloqué par réseau école)'; }
+const res = await fetch('https://api.jsonstorage.net/v1/json', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(elevesBase)});
+const data = await res.json();
+const uri = data.uri;
+if(uri){ await setSharedUri(uri); return uri; }
+}catch(e){ console.log('jsonstorage fail',e); }
+// Fallback: utilise keyvalue directement comme stockage principal
+return null;
 }
 
-async function loadFromCloud(){
-try{
-const res = await fetch(KV_URL);
-if(!res.ok) return;
-const txt = await res.text();
-const data = JSON.parse(txt);
-if(Array.isArray(data) && data.length===3){ eleves=data; refreshUI(); if(selectedId) updatePanel(); document.getElementById('syncStatus').textContent=`✅ Données chargées du cloud - ${new Date().toLocaleTimeString()}`; return true; }
-}catch(e){ console.log('load fail',e); }
-return false;
+async function initStorage(){
+let uri = await getSharedUri();
+if(!uri){
+uri = await createMainBin();
+if(!uri){
+// Fallback total: stockage local + keyvalue direct
+mainStorageUrl = KV_SHARED_URI_URL.replace(KV_SHARED_URI_KEY,'eleves-data');
+// essaie de charger depuis fallback
+try{ const r=await fetch(mainStorageUrl); if(r.ok){ const d=await r.json(); if(Array.isArray(d)) eleves=d; else eleves=elevesBase; } else eleves=elevesBase; }catch(e){ eleves=elevesBase; }
+document.getElementById('syncStatus').textContent='⚠️ Mode secours (réseau école bloque jsonstorage) - Sync via KV';
+refreshUI(); setInterval(syncLoopFallback, 3000); return;
+}
+}
+mainStorageUrl = uri;
+await loadFromMain();
+document.getElementById('syncStatus').textContent='✅ Connecté - Base partagée trouvée - Sync auto';
+setInterval(syncLoopMain, 3000);
 }
 
-// --- PEERJS TEMPS REEL INSTANTANÉ ---
-function setupPeer(){
-myPeerId = ROOM_ID + '-' + Math.random().toString(36).substr(2,6);
-peer = new Peer(myPeerId, {debug:0});
-peer.on('open', async id=>{
-document.getElementById('syncStatus').textContent='✅ Connecté au réseau - Recherche des autres profs...';
-// essaie de se connecter à la room
-const cloudOk = await loadFromCloud();
-if(!cloudOk){ document.getElementById('syncStatus').textContent='✅ Réseau P2P prêt - Partage ce lien à ton collègue'; }
-// se connecte aux peers existants (on essaie les IDs précédents)
-// Pour simplifier, on utilise le broadcast via le serveur PeerJS: on se connecte à un ID fixe "room"
+async function loadFromMain(){
+if(!mainStorageUrl) return;
 try{
-const roomConn = peer.connect(ROOM_ID);
-roomConn.on('open', ()=>{ connList.push(roomConn); setupConn(roomConn); });
+const r=await fetch(mainStorageUrl);
+if(!r.ok) return;
+const data=await r.json();
+if(Array.isArray(data) && data.length>0){ eleves=data; refreshUI(); if(selectedId) updatePanel(); }
 }catch(e){}
-// poll cloud toutes les 4s pour ceux qui arrivent après
-setInterval(loadFromCloud, 4000);
-});
-
-peer.on('connection', conn=>{
-connList.push(conn);
-setupConn(conn);
-document.getElementById('peers').textContent = connList.length+1;
-// envoie notre état actuel au nouveau
-setTimeout(()=>conn.send({type:'sync', eleves:eleves}), 500);
-});
-
-peer.on('error', err=>{
-console.log('peer error',err);
-// si l'ID ROOM est déjà pris, on est le 2e prof, on se connecte à lui
-if(err.type==='unavailable-id'){
-const roomPeer = new Peer(undefined,{debug:0});
-roomPeer.on('open', ()=>{
-const c = roomPeer.connect(ROOM_ID);
-c.on('open', ()=>{ connList.push(c); setupConn(c); document.getElementById('peers').textContent=connList.length+1; });
-});
-}
-});
 }
 
-function setupConn(conn){
-conn.on('data', data=>{
-if(data.type==='sync' || data.type==='update'){
-eleves = data.eleves;
-refreshUI();
-if(selectedId) updatePanel();
-document.getElementById('syncStatus').textContent=`🔄 Mise à jour reçue de ${data.from||'un collègue'} à ${new Date().toLocaleTimeString()}`;
-// sauvegarde aussi dans cloud pour les suivants
-saveToCloud();
-}
-});
-conn.on('close', ()=>{ connList = connList.filter(c=>c!==conn); document.getElementById('peers').textContent=connList.length+1; });
+async function saveToMain(){
+if(!mainStorageUrl) return;
+try{
+const isJsonStorage = mainStorageUrl.includes('jsonstorage.net');
+const method = isJsonStorage ? 'PUT' : 'POST';
+await fetch(mainStorageUrl,{method:method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(eleves)});
+document.getElementById('syncStatus').textContent=`✅ Sauvegardé à ${new Date().toLocaleTimeString()} - Visible par tous`;
+}catch(e){ document.getElementById('syncStatus').textContent='❌ Erreur sauvegarde'; }
 }
 
-function broadcastUpdate(){
-const msg = {type:'update', eleves:eleves, from: document.getElementById('profSelect').value};
-connList.forEach(c=>{ try{ c.send(msg); }catch(e){} });
-saveToCloud();
+async function syncLoopMain(){ await loadFromMain(); await updatePresence(); }
+async function syncLoopFallback(){
+try{
+const r=await fetch(mainStorageUrl);
+if(r.ok){ const d=await r.json(); if(Array.isArray(d) && JSON.stringify(d)!==JSON.stringify(eleves)){ eleves=d; refreshUI(); if(selectedId) updatePanel(); } }
+}catch(e){}
+await updatePresence();
 }
 
-// --- ACTIONS ---
+// --- PRESENCE PROFS (empêcher même prof 2 fois) ---
+async function updatePresence(){
+if(!loggedProf) return;
+try{
+let list=[];
+try{ const r=await fetch(KV_PRESENCE_URL); if(r.ok){ const txt=await r.text(); const d=JSON.parse(txt); if(Array.isArray(d)) list=d; } }catch(e){}
+// Nettoie les vieux (plus de 30s)
+const now=Date.now();
+list = list.filter(p=> now - p.ts < 30000);
+// Ajoute / met à jour le notre
+const existing = list.find(p=>p.prof===loggedProf);
+if(existing){ existing.ts=now; existing.id=myId; } else { list.push({prof:loggedProf, id:myId, ts:now}); }
+await fetch(KV_PRESENCE_URL,{method:'POST', body:JSON.stringify(list)});
+renderPresence(list);
+}catch(e){}
+}
+
+function renderPresence(list){
+const div=document.getElementById('profsOnline');
+div.innerHTML = 'Connectés: ' + list.map(p=>`<span class="profOnline ${p.prof===loggedProf?'active':''}">${p.prof} ${p.prof===loggedProf?'(toi)':''}</span>`).join(' ');
+document.getElementById('total').textContent=eleves.length; // force
+}
+
+async function checkProfAvailable(prof){
+try{
+const r=await fetch(KV_PRESENCE_URL); if(!r.ok) return true;
+const txt=await r.text(); const list=JSON.parse(txt); if(!Array.isArray(list)) return true;
+const now=Date.now(); const active=list.filter(p=> now - p.ts < 30000);
+return !active.find(p=>p.prof===prof);
+}catch(e){ return true; }
+}
+
+const myId = Math.random().toString(36).substr(2,9);
+
+// --- LOGIN ---
+document.getElementById('loginBtn').onclick=async()=>{
+const prof=document.getElementById('profSelect').value;
+if(!prof){ alert('Choisis un prof'); return; }
+document.getElementById('syncStatus').textContent='🔄 Vérification...';
+const available = await checkProfAvailable(prof);
+if(!available){ alert(`❌ ${prof} est déjà connecté sur un autre appareil ! Choisis un autre prof. C'est pour éviter que 2 personnes soient Prof A en même temps.`); document.getElementById('syncStatus').textContent='❌ Ce prof est déjà pris'; return; }
+loggedProf=prof;
+document.getElementById('loginBox').style.display='none';
+document.getElementById('loggedBox').style.display='block';
+document.getElementById('loggedAs').textContent=`Connecté: ${prof}`;
+updatePanel();
+updatePresence();
+presenceInterval=setInterval(updatePresence, 5000);
+document.getElementById('syncStatus').textContent=`✅ Connecté en tant que ${prof}`;
+};
+
+document.getElementById('logoutBtn').onclick=async()=>{
+try{ let list=[]; const r=await fetch(KV_PRESENCE_URL); if(r.ok){ const txt=await r.text(); list=JSON.parse(txt); } list=list.filter(p=>p.prof!==loggedProf); await fetch(KV_PRESENCE_URL,{method:'POST', body:JSON.stringify(list)}); }catch(e){}
+loggedProf=null; document.getElementById('loginBox').style.display='block'; document.getElementById('loggedBox').style.display='none'; clearInterval(presenceInterval); updatePanel();
+};
+
+// --- ACTIONS ELEVES ---
 document.getElementById('reserveBtn').onclick=async()=>{
-const e=eleves.find(x=>x.id===selectedId); const cur=document.getElementById('profSelect').value;
-await loadFromCloud();
-const fresh = eleves.find(x=>x.id===selectedId);
-if(fresh.statut!=='libre'){ alert(`Trop tard ! ${fresh.prof} a déjà bloqué cet élève. Règle: premier arrivé gagne.`); refreshUI(); updatePanel(); return; }
-fresh.statut='reserve'; fresh.prof=cur; fresh.date=new Date().toLocaleTimeString();
-refreshUI(); updatePanel(); broadcastUpdate();
+if(!loggedProf){ alert('Connecte-toi d abord'); return; }
+await loadFromMain();
+const e=eleves.find(x=>x.id===selectedId);
+if(e.statut!=='libre'){ alert(`Trop tard ! ${e.prof} a déjà bloqué. Premier arrivé gagne.`); refreshUI(); updatePanel(); return; }
+e.statut='reserve'; e.prof=loggedProf; e.date=new Date().toLocaleTimeString();
+refreshUI(); updatePanel(); await saveToMain();
 };
 
-document.getElementById('libererBtn').onclick=()=>{
-const e=eleves.find(x=>x.id===selectedId); e.statut='libre'; e.prof=null; e.date=null; refreshUI(); updatePanel(); broadcastUpdate();
+document.getElementById('libererBtn').onclick=async()=>{ const e=eleves.find(x=>x.id===selectedId); e.statut='libre'; e.prof=null; e.date=null; refreshUI(); updatePanel(); await saveToMain(); };
+document.getElementById('deleteBtn').onclick=async()=>{ if(!confirm('Supprimer cet élève ?')) return; eleves=eleves.filter(x=>x.id!==selectedId); selectedId=null; refreshUI(); document.getElementById('eleveNom').textContent='Élève supprimé'; await saveToMain(); };
+document.getElementById('addEleveBtn').onclick=async()=>{
+const nom=document.getElementById('newNom').value.trim(); const adresse=document.getElementById('newAdresse').value.trim();
+if(!nom || !adresse || newLat===null){ alert('Remplis nom, adresse et clique sur la carte'); return; }
+const id='e'+Date.now().toString(36);
+eleves.push({id:id, nom:nom, adresse:adresse, lat:newLat, lng:newLng, statut:'libre', prof:null, date:null});
+refreshUI(); await saveToMain();
+document.getElementById('newNom').value=''; document.getElementById('newAdresse').value=''; document.getElementById('newPos').textContent='Clique sur la carte'; newLat=null; newLng=null; document.getElementById('addEleveBtn').disabled=true; if(window.tempAddMarker){ map.removeLayer(window.tempAddMarker); window.tempAddMarker=null; }
 };
 
-document.getElementById('resetBtn').onclick=()=>{
-if(!confirm('Remettre tous les élèves en libre ?')) return;
-eleves = JSON.parse(JSON.stringify(elevesBase)); refreshUI(); broadcastUpdate();
-};
-
-document.getElementById('profSelect').onchange=()=>updatePanel();
+// --- LOCALISATION CORRIGÉE ---
 document.getElementById('locateBtn').onclick=()=>{
+document.getElementById('syncStatus').textContent='📍 Demande localisation précise... Autorise dans le navigateur';
+if(!navigator.geolocation){ alert('Géolocalisation non supportée'); return; }
+navigator.geolocation.getCurrentPosition(pos=>{
+const {latitude,longitude,accuracy}=pos.coords;
+document.getElementById('syncStatus').textContent=`📍 Tu es à ${latitude.toFixed(5)}, ${longitude.toFixed(5)} (précision ${Math.round(accuracy)}m)`;
+if(myMarker) map.removeLayer(myMarker);
+if(accuracyCircle) map.removeLayer(accuracyCircle);
+myMarker=L.marker([latitude,longitude],{icon:L.divIcon({className:'',html:'<div style="background:#2a5bd7;width:18px;height:18px;border-radius:50%;border:3px solid white;box-shadow:0 0 10px blue"></div>'})}).addTo(map).bindPopup(`Toi - Précision ${Math.round(accuracy)}m<br>${latitude.toFixed(5)}, ${longitude.toFixed(5)}`).openPopup();
+accuracyCircle=L.circle([latitude,longitude],{radius:accuracy, color:'#2a5bd7', fillColor:'#2a5bd7', fillOpacity:0.15}).addTo(map);
+map.setView([latitude,longitude],18);
+// Trouve le plus proche
+let closest=null, minDist=Infinity;
+eleves.forEach(e=>{ const d=map.distance([latitude,longitude],[e.lat,e.lng]); if(d<minDist){ minDist=d; closest=e; } });
+if(closest){ document.getElementById('eleveStatut').textContent=`Le plus proche est ${closest.nom} à ${Math.round(minDist)}m`; }
+}, err=>{
+alert('Erreur localisation: '+err.message+'\n\nSur iPhone: Réglages > Confidentialité > Service de localisation > Safari > Autoriser\nSur Chrome: cadenas à gauche de la barre d adresse > Localisation > Autoriser');
+document.getElementById('syncStatus').textContent='❌ Localisation refusée';
+}, {enableHighAccuracy:true, timeout:10000, maximumAge:0});
+
+// Suivi continu après
 navigator.geolocation.watchPosition(pos=>{
-const {latitude,longitude}=pos.coords;
-if(!myMarker){ myMarker=L.marker([latitude,longitude],{icon:L.divIcon({className:'',html:'<div style="background:#2a5bd7;width:22px;height:22px;border-radius:50%;border:3px solid white;box-shadow:0 0 8px blue"></div>'})}).addTo(map).bindPopup('Toi').openPopup(); } else myMarker.setLatLng([latitude,longitude]);
-}, err=>{ alert('Active localisation: cadenas > Autoriser'); }, {enableHighAccuracy:true});
+const {latitude,longitude,accuracy}=pos.coords;
+if(myMarker) myMarker.setLatLng([latitude,longitude]);
+if(accuracyCircle){ accuracyCircle.setLatLng([latitude,longitude]); accuracyCircle.setRadius(accuracy); }
+}, null, {enableHighAccuracy:true, maximumAge:0, timeout:10000});
 };
 
 // START
-refreshUI();
-setupPeer();
-setTimeout(()=>{ map.invalidateSize(); }, 800);
-setTimeout(()=>{ map.invalidateSize(); }, 1800);
+eleves=elevesBase; refreshUI(); initStorage();
+setTimeout(()=>map.invalidateSize(), 800);
+setTimeout(()=>map.invalidateSize(), 1800);
 </script>
 <script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script>
 
